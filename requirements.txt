@@ -1,0 +1,7 @@
+google-genai
+edge-tts
+requests
+numpy
+scipy
+moviepy==1.0.3
+pillow

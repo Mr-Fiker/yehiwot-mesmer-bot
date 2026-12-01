@@ -1,0 +1,43 @@
+{
+  "topic_id": "Being Needed vs Being Valued Combined",
+  "amharic_title": "ተፈላጊነት እና እውነተኛ ዋጋ",
+  "accent_color": "gold",
+  "fb_caption": "ተፈላጊነት ሁልጊዜ መወደድን አያመለክትም። መኖራቸው ብቻ ከሚያስደስታቸው ሰዎች ጋር ሁኑ። መልካም ሕይወት። #የሕይወትመስመር #ስነልቦና #ሕይወት #YeHiwotMesmer #Ethiopia",
+  "beats": [
+    {
+      "amharic": "በሕይወት ውስጥ ካሉ መራር እውነታዎች አንዱ ተፈላጊነት ሁልጊዜ መወደድን እንደማያመለክት መገንዘብ ነው።",
+      "emotion": "somber",
+      "action": "alone_heavy",
+      "environment": "night_street",
+      "pause_after": 0.9
+    },
+    {
+      "amharic": "አንዳንድ ሰዎች እርዳታ ሲፈልጉ ይደውሉላችኋል፣ ችግር ሲገጥማቸው ያፈላልጓችኋል፣ አንድ ነገር ሲሹ ብቻ ያስታውሷችኋል።",
+      "emotion": "reflective",
+      "action": "deep_thought",
+      "environment": "coffee_corner",
+      "pause_after": 0.9
+    },
+    {
+      "amharic": "ነገር ግን እናንተ ችግር ውስጥ በወደቃችሁ ዕለት፣ እርዳታ በምትፈልጉበት ወቅት አድራሻቸው ይጠፋል፤ ተፈልገው እንኳን አይገኙም።",
+      "emotion": "somber",
+      "action": "crowd_leaving",
+      "environment": "rain_alley",
+      "pause_after": 0.95
+    },
+    {
+      "amharic": "ያን ጊዜ ነው የእናንተን መኖር ዋጋ በሚሰጥ ሰው እና ከእናንተ የሚያገኘውን ጥቅም ብቻ ዋጋ በሚሰጥ ሰው መካከል ያለው ልዩነት የሚገባችሁ።",
+      "emotion": "warm",
+      "action": "silent_support",
+      "environment": "courtyard_ledge",
+      "pause_after": 0.95
+    },
+    {
+      "amharic": "ለጥቅማቸው ብቻ በሚፈልጓችሁ ሰዎች አትሸወዱ፤ ባይሆን መኖራቸው ብቻ ከሚያስደስታቸው ሰዎች ጋር ሁኑ። መልካም ሕይወት።",
+      "emotion": "empowering",
+      "action": "walking_forward",
+      "environment": "open_horizon",
+      "pause_after": 1.1
+    }
+  ]
+}

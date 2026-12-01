@@ -1,0 +1,68 @@
+{
+  "topic_id": "People Who Shape Our Life v2",
+  "amharic_title": "ወደ ሕይወት የሚመጡ ሰዎች",
+  "accent_color": "gold",
+  "fb_caption": "ወደ ሕይወትህ የሚመጡ ሰዎችን መቼም አትውቀስ፤ ሁሉም ዛሬ የምትሆነውን ሰው ለመቅረጽ ይረዳሉ። #የሕይወትመስመር #ስነልቦና #ሕይወት #YeHiwotMesmer #Ethiopia",
+  "beats": [
+    {
+      "amharic": "ወደ ሕይወትህ የሚመጡ ሰዎችን መቼም አትውቀስ",
+      "emotion": "reflective",
+      "action": "deep_thought",
+      "environment": "coffee_corner"
+    },
+    {
+      "amharic": "ጥሩዎቹ ደስታን ይሰጡሃል",
+      "emotion": "warm",
+      "action": "silent_support",
+      "environment": "courtyard_ledge"
+    },
+    {
+      "amharic": "አስቸጋሪዎቹ ልምድ ይሰጡሃል",
+      "emotion": "somber",
+      "action": "alone_heavy",
+      "environment": "rain_alley"
+    },
+    {
+      "amharic": "ክፉዎቹ የማይረሱ ትምህርቶችን ያስተምሩሃል",
+      "emotion": "somber",
+      "action": "crowd_leaving",
+      "environment": "night_street"
+    },
+    {
+      "amharic": "ምርጦቹ ደግሞ ውብ ትዝታዎችን ያቆዩልሃል",
+      "emotion": "warm",
+      "action": "silent_support",
+      "environment": "courtyard_ledge"
+    },
+    {
+      "amharic": "እያንዳንዱ ሰው የራሱ ዓላማ አለው",
+      "emotion": "reflective",
+      "action": "deep_thought",
+      "environment": "coffee_corner"
+    },
+    {
+      "amharic": "አንዳንዶቹ በረከት ናቸው",
+      "emotion": "warm",
+      "action": "helping_hand",
+      "environment": "courtyard_ledge"
+    },
+    {
+      "amharic": "አንዳንዶቹ ደግሞ ትምህርት ናቸው",
+      "emotion": "reflective",
+      "action": "alone_heavy",
+      "environment": "rain_alley"
+    },
+    {
+      "amharic": "ነገር ግን ሁሉም ዛሬ የምትሆነውን ሰው",
+      "emotion": "empowering",
+      "action": "walking_forward",
+      "environment": "open_horizon"
+    },
+    {
+      "amharic": "ለመቅረጽ ይረዳሉ።",
+      "emotion": "empowering",
+      "action": "walking_forward",
+      "environment": "open_horizon"
+    }
+  ]
+}
