@@ -1,4 +1,14 @@
-.env
+# Virtual environments
 .venv/
-__pycache__/
+.venv-1/
+
+# Audio/video scratch & renders
 *.mp4
+*TEMP_MP*
+raw_voice_temp.wav
+test_tts.mp3
+
+# Secrets & local junk
+*client_secret*
+*.env
+__pycache__/
