@@ -6,7 +6,6 @@ import json
 import time
 import argparse
 import asyncio
-import subprocess
 import numpy as np
 import edge_tts
 from scipy.io import wavfile
@@ -15,9 +14,9 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from google import genai
 from moviepy.editor import (
     VideoClip,
+    VideoFileClip,
     AudioFileClip,
     CompositeAudioClip,
-    concatenate_videoclips,
 )
 
 if not hasattr(Image, "ANTIALIAS"):
@@ -28,6 +27,7 @@ client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+MOTIONS_DIR = os.path.join(ASSETS_DIR, "motions")
 PRIMARY_BANNER_PATH = os.path.join(ASSETS_DIR, "primary_banner.jpg")
 PRIMARY_MASCOT_PATH = os.path.join(ASSETS_DIR, "primary_mascot.jpeg")
 
@@ -58,6 +58,15 @@ VALID_ACTIONS = {
     "silent_support",
     "helping_hand",
     "walking_forward",
+}
+
+ACTION_CLIP_MAP = {
+    "deep_thought": "deep_thought.mp4",
+    "alone_heavy": "alone_heavy.mp4",
+    "crowd_leaving": "crowd_leaving.mp4",
+    "silent_support": "silent_support.mp4",
+    "helping_hand": "helping_hand.mp4",
+    "walking_forward": "walking_forward.mp4",
 }
 
 VALID_ENVIRONMENTS = {
@@ -144,13 +153,34 @@ def _load_locked_assets():
         draw_mask.ellipse((6, 6, size - 6, size - 6), fill=255)
         mascot_sq.putalpha(mask)
 
-        # Subtle gold outer ring to anchor the circular mascot badge
         ring = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         ring_draw = ImageDraw.Draw(ring)
         ring_draw.ellipse((4, 4, size - 4, size - 4), outline=COLOR_ETHIOPIAN_GOLD, width=5)
         _LOCKED_MASCOT_BASE = Image.alpha_composite(mascot_sq, ring)
 
     return _LOCKED_BANNER_BASE, _LOCKED_MASCOT_BASE
+
+
+def save_beat_manifest(out_path, title_amharic, beat_timings, voice_wav_path, bgm_wav_path):
+    payload = {
+        "channel": "የሕይወት መስመር",
+        "title": title_amharic,
+        "voice_wav": voice_wav_path,
+        "bgm_wav": bgm_wav_path,
+        "beats": beat_timings,
+    }
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    return out_path
+
+
+def resolve_motion_clip(action: str):
+    os.makedirs(MOTIONS_DIR, exist_ok=True)
+    fname = ACTION_CLIP_MAP.get(action)
+    if not fname:
+        return None
+    fpath = os.path.join(MOTIONS_DIR, fname)
+    return fpath if os.path.isfile(fpath) and os.path.getsize(fpath) > 0 else None
 
 
 def number_to_amharic(n):
@@ -345,18 +375,17 @@ async def synthesize_edge_tts_fallback(beats, out_voice_wav="calm_narration.wav"
             make_silence_wav(dur, seg_path)
         segments.append((seg_path, dur))
 
-    clips = [AudioFileClip(p) for p, _ in segments]
-    joined = concatenate_videoclips([]) if False else None
     audio_clips = [AudioFileClip(p) for p, _ in segments]
     combined = CompositeAudioClip(
         [c.set_start(sum(x[1] for x in segments[:i])) for i, c in enumerate(audio_clips)]
     )
     total_dur = sum(d for _, d in segments)
     combined.duration = total_dur
-    combined.write_audiofile(out_voice_wav, fps=44100, nbytes=2, logger=None)
+    out_path = os.path.join(BASE_DIR, out_voice_wav)
+    combined.write_audiofile(out_path, fps=44100, nbytes=2, logger=None)
     for c in audio_clips:
         c.close()
-    return out_voice_wav, total_dur
+    return out_path, total_dur
 
 
 def enhance_charismatic_voice(input_audio_path, out_wav="charismatic_voice.wav"):
@@ -661,67 +690,20 @@ def _wrap_amharic_lines(draw, text, font, max_width):
     return lines
 
 
-def build_locked_asset_frame(
-    t,
-    duration,
-    title_amharic,
-    caption_amharic,
-    env="night_street",
-    speaking=False,
-    accent_rgba=COLOR_ETHIOPIAN_GOLD,
-):
-    (banner_raw, bg_blurred), mascot_base = _load_locked_assets()
-    frame = bg_blurred.copy()
-
-    # 1. Ken Burns zoom/pan on locked primary_banner.jpg in upper-mid stage
-    progress = min(1.0, max(0.0, t / max(duration, 1.0)))
-    zoom = 1.0 + (0.07 * progress)
-    banner_h = 560
-    bw = int(VIDEO_W * zoom)
-    bh = int(banner_h * zoom)
-    banner_zoom = banner_raw.resize((bw, bh), Image.Resampling.LANCZOS)
-    crop_x = max(0, min(bw - VIDEO_W, (bw - VIDEO_W) // 2 + int(math.sin(t * 0.35) * 20)))
-    crop_y = max(0, min(bh - banner_h, (bh - banner_h) // 2))
-    banner_crop = banner_zoom.crop((crop_x, crop_y, crop_x + VIDEO_W, crop_y + banner_h))
-
-    banner_mask = Image.new("L", (VIDEO_W, banner_h), 0)
-    ImageDraw.Draw(banner_mask).rounded_rectangle((28, 0, VIDEO_W - 28, banner_h), radius=32, fill=255)
-    banner_crop.putalpha(banner_mask)
-    frame.alpha_composite(banner_crop, (0, 230))
-
-  # 2. Breathing + parallax float on locked primary_mascot.jpeg
-    pulse = 1.0 + (0.025 * math.sin(t * 2.2)) + (0.015 * abs(math.sin(t * 6.0)) if speaking else 0.0)
-    ms = int(460 * pulse)
-    mascot_anim = mascot_base.resize((ms, ms), Image.Resampling.LANCZOS)
-    mx = (VIDEO_W - ms) // 2 + int(math.sin(t * 0.85) * 14)
-    my = 855 + int(math.sin(t * 2.0) * 10)
-    frame.alpha_composite(mascot_anim, (mx, my))
-
-    # 3. Optional subtle rain streaks on rain_alley beats
-    if env == "rain_alley":
-        rain_draw = ImageDraw.Draw(frame)
-        for i in range(32):
-            rx = (i * 97 + int(t * 140)) % (VIDEO_W - 60) + 30
-            ry = (i * 157 + int(t * 680)) % 1200 + 210
-            rain_draw.line([(rx, ry), (rx - 12, ry + 36)], fill=(255, 220, 140, 80), width=2)
-
-    # 4. Safe-zone captions using NotoSansEthiopic-Bold.ttf (below mascot so face/hoodie stay clear)
+def _draw_safe_captions(frame, title_amharic, caption_amharic, accent_rgba):
     draw = ImageDraw.Draw(frame)
     title_font = get_amharic_font(44)
     caption_font = get_amharic_font(56)
     footer_font = get_amharic_font(34)
 
-    # Top channel header
     header_box = (60, 105, VIDEO_W - 60, 195)
     draw.rounded_rectangle(header_box, radius=24, fill=(10, 12, 18, 190), outline=accent_rgba, width=2)
     t_lines = _wrap_amharic_lines(draw, f"የሕይወት መስመር  •  {title_amharic}", title_font, VIDEO_W - 160)
-    ty = 124
-    for line in t_lines[:1]:
-        bbox = draw.textbbox((0, 0), line, font=title_font)
+    if t_lines:
+        bbox = draw.textbbox((0, 0), t_lines[0], font=title_font)
         tx = (VIDEO_W - (bbox[2] - bbox[0])) // 2
-        draw.text((tx, ty), line, font=title_font, fill=accent_rgba)
+        draw.text((tx, 124), t_lines[0], font=title_font, fill=accent_rgba)
 
-    # Lower caption band (y=1380..1710)
     cap_lines = _wrap_amharic_lines(draw, caption_amharic, caption_font, VIDEO_W - 140)
     line_h = 74
     block_h = max(120, len(cap_lines) * line_h + 44)
@@ -742,12 +724,55 @@ def build_locked_asset_frame(
         draw.text((cx, cy), line, font=caption_font, fill=color)
         cy += line_h
 
-    # Anchored footer
     footer_text = "መልካም ሕይወት።  #የሕይወትመስመር"
     fbbox = draw.textbbox((0, 0), footer_text, font=footer_font)
     fx = (VIDEO_W - (fbbox[2] - fbbox[0])) // 2
     draw.text((fx, 1785), footer_text, font=footer_font, fill=(225, 228, 236, 215))
+    return frame
 
+
+def build_locked_asset_frame(
+    t,
+    duration,
+    title_amharic,
+    caption_amharic,
+    env="night_street",
+    speaking=False,
+    accent_rgba=COLOR_ETHIOPIAN_GOLD,
+):
+    (banner_raw, bg_blurred), mascot_base = _load_locked_assets()
+    frame = bg_blurred.copy()
+
+    progress = min(1.0, max(0.0, t / max(duration, 1.0)))
+    zoom = 1.0 + (0.07 * progress)
+    banner_h = 560
+    bw = int(VIDEO_W * zoom)
+    bh = int(banner_h * zoom)
+    banner_zoom = banner_raw.resize((bw, bh), Image.Resampling.LANCZOS)
+    crop_x = max(0, min(bw - VIDEO_W, (bw - VIDEO_W) // 2 + int(math.sin(t * 0.35) * 20)))
+    crop_y = max(0, min(bh - banner_h, (bh - banner_h) // 2))
+    banner_crop = banner_zoom.crop((crop_x, crop_y, crop_x + VIDEO_W, crop_y + banner_h))
+
+    banner_mask = Image.new("L", (VIDEO_W, banner_h), 0)
+    ImageDraw.Draw(banner_mask).rounded_rectangle((28, 0, VIDEO_W - 28, banner_h), radius=32, fill=255)
+    banner_crop.putalpha(banner_mask)
+    frame.alpha_composite(banner_crop, (0, 230))
+
+    pulse = 1.0 + (0.025 * math.sin(t * 2.2)) + (0.015 * abs(math.sin(t * 6.0)) if speaking else 0.0)
+    ms = int(460 * pulse)
+    mascot_anim = mascot_base.resize((ms, ms), Image.Resampling.LANCZOS)
+    mx = (VIDEO_W - ms) // 2 + int(math.sin(t * 0.85) * 14)
+    my = 855 + int(math.sin(t * 2.0) * 10)
+    frame.alpha_composite(mascot_anim, (mx, my))
+
+    if env == "rain_alley":
+        rain_draw = ImageDraw.Draw(frame)
+        for i in range(32):
+            rx = (i * 97 + int(t * 140)) % (VIDEO_W - 60) + 30
+            ry = (i * 157 + int(t * 680)) % 1200 + 210
+            rain_draw.line([(rx, ry), (rx - 12, ry + 36)], fill=(255, 220, 140, 80), width=2)
+
+    frame = _draw_safe_captions(frame, title_amharic, caption_amharic, accent_rgba)
     return frame.convert("RGB")
 
 
@@ -772,13 +797,49 @@ def render_anchored_clip(
     bgm_sub = bgm_clip.subclip(0, min(bgm_clip.duration, total_dur))
     final_audio = CompositeAudioClip([voice_sub, bgm_sub]).set_duration(total_dur)
 
+    motion_clips = {}
+    for b in beat_timings:
+        action = b.get("action", "deep_thought")
+        if action not in motion_clips:
+            clip_path = resolve_motion_clip(action)
+            if clip_path:
+                try:
+                    motion_clips[action] = VideoFileClip(clip_path)
+                except Exception as e:
+                    print(f"Motion clip load failed for {action}: {e}")
+                    motion_clips[action] = None
+            else:
+                motion_clips[action] = None
+
+    _, bg_blurred = _load_locked_assets()[0]
+
     def make_frame(t):
         active_beat = beat_timings[-1]
         for b in beat_timings:
             if b["start"] <= t < b["end"]:
                 active_beat = b
                 break
-        is_speaking = active_beat.get("speech_start", active_beat["start"]) <= t <= active_beat["speech_end"]
+
+        is_speaking = (
+            active_beat.get("speech_start", active_beat["start"])
+            <= t
+            <= active_beat["speech_end"]
+        )
+        action = active_beat.get("action", "deep_thought")
+        motion_clip = motion_clips.get(action)
+
+        if motion_clip is not None:
+            local_t = (t - active_beat["start"]) % max(motion_clip.duration, 0.1)
+            motion_frame = Image.fromarray(motion_clip.get_frame(local_t)).convert("RGBA")
+            frame = bg_blurred.copy()
+            motion_resized = motion_frame.resize((VIDEO_W - 80, 1080), Image.Resampling.LANCZOS)
+            motion_mask = Image.new("L", (VIDEO_W - 80, 1080), 0)
+            ImageDraw.Draw(motion_mask).rounded_rectangle((0, 0, VIDEO_W - 80, 1080), radius=36, fill=255)
+            motion_resized.putalpha(motion_mask)
+            frame.alpha_composite(motion_resized, (40, 250))
+            frame = _draw_safe_captions(frame, title_amharic, active_beat["amharic"], accent_rgba)
+            return np.array(frame.convert("RGB"))
+
         img = build_locked_asset_frame(
             t=t,
             duration=total_dur,
@@ -806,6 +867,9 @@ def render_anchored_clip(
         logger=None,
     )
     video.close()
+    for mc in motion_clips.values():
+        if mc is not None:
+            mc.close()
     voice_clip.close()
     bgm_clip.close()
     return out_mp4
@@ -836,6 +900,15 @@ async def run_pipeline(test_seconds=None, use_tts_fallback=False, out_name="yehi
     )
     bgm_wav = generate_classical_background_music(total_dur, beat_timings, out_wav="classical_bgm.wav")
 
+    manifest_path = os.path.join(BASE_DIR, "manifest.json")
+    save_beat_manifest(
+        out_path=manifest_path,
+        title_amharic=title_amharic,
+        beat_timings=beat_timings,
+        voice_wav_path=voice_wav,
+        bgm_wav_path=bgm_wav,
+    )
+
     out_mp4 = os.path.join(BASE_DIR, out_name)
     render_anchored_clip(
         beat_timings=beat_timings,
@@ -851,6 +924,7 @@ async def run_pipeline(test_seconds=None, use_tts_fallback=False, out_name="yehi
         save_history(history, tag or script.get("topic_id", "reel"))
 
     print(f"Rendered anchored reel: {out_mp4}")
+    print(f"Saved beat manifest: {manifest_path}")
 
 
 def parse_args():
